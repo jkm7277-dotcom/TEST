@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>시계 위젯</title>
+<style>
+  :root {
+    --bg: #0f1220;
+    --card: #181c30;
+    --face: #1f2440;
+    --text: #e8eaf6;
+    --muted: #8b90b0;
+    --accent: #ff6b6b;
+    --hand: #e8eaf6;
+    --tick: #4a5078;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #eef1f8;
+      --card: #ffffff;
+      --face: #f4f6fc;
+      --text: #1b1f3a;
+      --muted: #6b7090;
+      --accent: #e5484d;
+      --hand: #1b1f3a;
+      --tick: #b4b9d4;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  }
+  .widget {
+    background: var(--card);
+    border-radius: 28px;
+    padding: 28px 32px 24px;
+    width: 320px;
+    text-align: center;
+    box-shadow: 0 20px 50px rgba(0,0,0,.25);
+  }
+  svg { width: 100%; height: auto; display: block; }
+  .digital {
+    font-size: 40px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    margin-top: 18px;
+    font-variant-numeric: tabular-nums;
+  }
+  .digital .sec { color: var(--accent); font-size: 26px; margin-left: 4px; }
+  .ampm { font-size: 16px; color: var(--muted); margin-right: 8px; font-weight: 500; }
+  .date { margin-top: 6px; color: var(--muted); font-size: 15px; }
+  .tz { margin-top: 4px; color: var(--muted); font-size: 12px; opacity: .8; }
+</style>
+</head>
+<body>
+<div class="widget">
+  <svg viewBox="0 0 200 200" aria-label="아날로그 시계">
+    <circle cx="100" cy="100" r="96" fill="var(--face)"/>
+    <g id="ticks"></g>
+    <g id="nums" fill="var(--text)" font-size="14" font-weight="600" text-anchor="middle" dominant-baseline="central"></g>
+    <line id="hour" x1="100" y1="100" x2="100" y2="58" stroke="var(--hand)" stroke-width="5" stroke-linecap="round"/>
+    <line id="min" x1="100" y1="100" x2="100" y2="38" stroke="var(--hand)" stroke-width="3.5" stroke-linecap="round"/>
+    <line id="sec" x1="100" y1="112" x2="100" y2="30" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round"/>
+    <circle cx="100" cy="100" r="5" fill="var(--accent)"/>
+    <circle cx="100" cy="100" r="2" fill="var(--card)"/>
+  </svg>
+  <div class="digital"><span class="ampm" id="ampm"></span><span id="hm"></span><span class="sec" id="s"></span></div>
+  <div class="date" id="date"></div>
+  <div class="tz" id="tz"></div>
+</div>
+
+<script>
+  const ticks = document.getElementById('ticks');
+  const nums = document.getElementById('nums');
+  for (let i = 0; i < 60; i++) {
+    const major = i % 5 === 0;
+    const a = i * 6 * Math.PI / 180;
+    const r1 = 90, r2 = major ? 82 : 86;
+    const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    l.setAttribute('x1', 100 + r1 * Math.sin(a));
+    l.setAttribute('y1', 100 - r1 * Math.cos(a));
+    l.setAttribute('x2', 100 + r2 * Math.sin(a));
+    l.setAttribute('y2', 100 - r2 * Math.cos(a));
+    l.setAttribute('stroke', 'var(--tick)');
+    l.setAttribute('stroke-width', major ? 2 : 1);
+    l.setAttribute('stroke-linecap', 'round');
+    ticks.appendChild(l);
+  }
+  for (let n = 1; n <= 12; n++) {
+    const a = n * 30 * Math.PI / 180;
+    const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    t.setAttribute('x', 100 + 69 * Math.sin(a));
+    t.setAttribute('y', 100 - 69 * Math.cos(a));
+    t.textContent = n;
+    nums.appendChild(t);
+  }
+
+  const $ = id => document.getElementById(id);
+  const pad = n => String(n).padStart(2, '0');
+  const days = ['일', '월', '화', '수', '목', '금', '토'];
+  $('tz').textContent = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+  function tick() {
+    const d = new Date();
+    const ms = d.getMilliseconds();
+    const s = d.getSeconds() + ms / 1000;
+    const m = d.getMinutes() + s / 60;
+    const h = (d.getHours() % 12) + m / 60;
+
+    $('sec').setAttribute('transform', `rotate(${s * 6} 100 100)`);
+    $('min').setAttribute('transform', `rotate(${m * 6} 100 100)`);
+    $('hour').setAttribute('transform', `rotate(${h * 30} 100 100)`);
+
+    const H = d.getHours();
+    $('ampm').textContent = H < 12 ? '오전' : '오후';
+    $('hm').textContent = `${pad(H % 12 === 0 ? 12 : H % 12)}:${pad(d.getMinutes())}`;
+    $('s').textContent = pad(d.getSeconds());
+    $('date').textContent = `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${days[d.getDay()]}요일`;
+    requestAnimationFrame(tick);
+  }
+  tick();
+</script>
+</body>
+</html>
