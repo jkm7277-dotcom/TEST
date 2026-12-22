@@ -3,129 +3,192 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>시계 위젯</title>
+<title>오늘의 영어문장</title>
 <style>
-  :root {
-    --bg: #0f1220;
-    --card: #181c30;
-    --face: #1f2440;
-    --text: #e8eaf6;
-    --muted: #8b90b0;
-    --accent: #ff6b6b;
-    --hand: #e8eaf6;
-    --tick: #4a5078;
+  :root { --bg:#f6f6f4; --card:#fff; --text:#1c1c1c; --muted:#8a8a85; --line:#ececE8; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#121212; --card:#1b1b1b; --text:#f0f0ee; --muted:#8d8d88; --line:#2a2a28; }
   }
-  @media (prefers-color-scheme: light) {
-    :root {
-      --bg: #eef1f8;
-      --card: #ffffff;
-      --face: #f4f6fc;
-      --text: #1b1f3a;
-      --muted: #6b7090;
-      --accent: #e5484d;
-      --hand: #1b1f3a;
-      --tick: #b4b9d4;
-    }
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+  * { box-sizing:border-box; margin:0; padding:0; }
   body {
-    min-height: 100vh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--bg);
-    color: var(--text);
-    font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+    min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px;
+    background:var(--bg); color:var(--text);
+    font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
   }
-  .widget {
-    background: var(--card);
-    border-radius: 28px;
-    padding: 28px 32px 24px;
-    width: 320px;
-    text-align: center;
-    box-shadow: 0 20px 50px rgba(0,0,0,.25);
+  .card {
+    width:100%; max-width:360px; background:var(--card);
+    border-radius:20px; padding:28px 26px 18px;
+    box-shadow:0 8px 30px rgba(0,0,0,.07);
   }
-  svg { width: 100%; height: auto; display: block; }
-  .digital {
-    font-size: 40px;
-    font-weight: 600;
-    letter-spacing: 1px;
-    margin-top: 18px;
-    font-variant-numeric: tabular-nums;
+  .meta { font-size:12px; color:var(--muted); display:flex; justify-content:space-between; }
+  .situation { margin-top:14px; font-size:14px; color:var(--muted); }
+  .item { padding:16px 0; border-bottom:1px solid var(--line); cursor:pointer; }
+  .item:last-child { border-bottom:none; }
+  .en { font-size:21px; font-weight:700; line-height:1.35; }
+  .ko { margin-top:5px; font-size:14px; color:var(--muted); }
+  .list { margin-top:6px; }
+  .nav { display:flex; justify-content:space-between; margin-top:6px; }
+  button {
+    font:inherit; font-size:13px; color:var(--muted); background:none; border:none;
+    padding:8px 4px; cursor:pointer;
   }
-  .digital .sec { color: var(--accent); font-size: 26px; margin-left: 4px; }
-  .ampm { font-size: 16px; color: var(--muted); margin-right: 8px; font-weight: 500; }
-  .date { margin-top: 6px; color: var(--muted); font-size: 15px; }
-  .tz { margin-top: 4px; color: var(--muted); font-size: 12px; opacity: .8; }
+  button:hover { color:var(--text); }
+  .hint { text-align:center; font-size:11px; color:var(--muted); opacity:.7; }
 </style>
 </head>
 <body>
-<div class="widget">
-  <svg viewBox="0 0 200 200" aria-label="아날로그 시계">
-    <circle cx="100" cy="100" r="96" fill="var(--face)"/>
-    <g id="ticks"></g>
-    <g id="nums" fill="var(--text)" font-size="14" font-weight="600" text-anchor="middle" dominant-baseline="central"></g>
-    <line id="hour" x1="100" y1="100" x2="100" y2="58" stroke="var(--hand)" stroke-width="5" stroke-linecap="round"/>
-    <line id="min" x1="100" y1="100" x2="100" y2="38" stroke="var(--hand)" stroke-width="3.5" stroke-linecap="round"/>
-    <line id="sec" x1="100" y1="112" x2="100" y2="30" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round"/>
-    <circle cx="100" cy="100" r="5" fill="var(--accent)"/>
-    <circle cx="100" cy="100" r="2" fill="var(--card)"/>
-  </svg>
-  <div class="digital"><span class="ampm" id="ampm"></span><span id="hm"></span><span class="sec" id="s"></span></div>
-  <div class="date" id="date"></div>
-  <div class="tz" id="tz"></div>
+<div class="card">
+  <div class="meta"><span id="label">오늘의 문장</span><span id="date"></span></div>
+  <div class="situation" id="situation"></div>
+  <div class="list" id="list"></div>
+  <div class="nav">
+    <button id="prev">← 이전</button>
+    <button id="next">다음 →</button>
+  </div>
+  <div class="hint">문장을 누르면 발음을 들을 수 있어요</div>
 </div>
 
 <script>
-  const ticks = document.getElementById('ticks');
-  const nums = document.getElementById('nums');
-  for (let i = 0; i < 60; i++) {
-    const major = i % 5 === 0;
-    const a = i * 6 * Math.PI / 180;
-    const r1 = 90, r2 = major ? 82 : 86;
-    const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-    l.setAttribute('x1', 100 + r1 * Math.sin(a));
-    l.setAttribute('y1', 100 - r1 * Math.cos(a));
-    l.setAttribute('x2', 100 + r2 * Math.sin(a));
-    l.setAttribute('y2', 100 - r2 * Math.cos(a));
-    l.setAttribute('stroke', 'var(--tick)');
-    l.setAttribute('stroke-width', major ? 2 : 1);
-    l.setAttribute('stroke-linecap', 'round');
-    ticks.appendChild(l);
-  }
-  for (let n = 1; n <= 12; n++) {
-    const a = n * 30 * Math.PI / 180;
-    const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-    t.setAttribute('x', 100 + 69 * Math.sin(a));
-    t.setAttribute('y', 100 - 69 * Math.cos(a));
-    t.textContent = n;
-    nums.appendChild(t);
-  }
+  // [상황, [[영어, 한국어], ...]]
+  const DATA = [
+    ["나의 다이어트에 대해 말할 때", [["Should we order more?","조금 더 시킬까?"],["My diet starts tomorrow.","다이어트는 내일부터."],["I'm on a diet.","나 다이어트 중이야."]]],
+    ["잘 안 쓰는 물건 정리할 때", [["Let's throw this away.","우리 이거 버리자."],["It's useless.","아무짝에도 쓸모가 없어."],["It might come in handy.","쓸데가 있을지 몰라."]]],
+    ["좋은 결과를 기대하는 친구에게", [["I'll cross my fingers for you.","행운을 빌게."],["Don't get ahead of yourself.","김칫국 마시지 마."]]],
+    ["비가 얼마나 오는지 말할 때", [["It's pouring.","비가 쏟아진다."],["It's been raining on and off.","비가 오다 말다 그래."]]],
+    ["제품에 대한 내 인상을 말할 때", [["It looks a bit tacky.","이거 좀 싸구려 같아 보여."]]],
+    ["식욕에 대해 말할 때", [["I have no appetite.","입맛이 별로 없어."],["I'm craving pizza.","피자가 땡겨."]]],
+    ["상대방의 근황을 들었을 때", [["You have a full plate.","너 진짜 바쁘겠다."],["You must have nothing to do.","너 엄청 한가하겠다."]]],
+    ["어떤 일의 타이밍에 대해 말할 때", [["It's now or never.","지금 아니면 안 돼."],["Now isn't a good time.","지금은 좀 그래."]]],
+    ["도와준다는 친구에게", [["Thanks a million.","정말 고마워."],["Don't bother.","번거롭게 그러지 마."]]],
+    ["내 친구의 소비생활에 대해 말할 때", [["You're hopeless.","너 핵노답이다."],["That's impressive.","대단하다."]]],
+    ["불편한 대화를 할 때", [["Just drop the subject.","그만 얘기해."],["We should talk.","우리 얘기 좀 하자."]]],
+    ["기회를 놓친 친구에게", [["That ship has sailed.","저 배는 이미 떠났어."],["There's always next time.","기회는 또 있어."]]],
+    ["어떤 것에 대한 내 감정", [["It's growing on me.","그게 점점 좋아져."],["I'm so sick of it.","그거 지겨워 죽겠어."]]],
+    ["솔깃한 제안을 하는 사람에게", [["I don't buy it.","못 믿겠어요."],["That's very tempting.","혹하는데요?"]]],
+    ["외모에 변화를 줬다는 친구에게", [["I didn't notice it.","눈치 못 챘어."],["I can tell.","그래 보이네."]]],
+    ["아는 사람의 성격에 대해", [["She's so demanding.","걔는 너무 까탈스러워."],["She's easygoing.","걔는 성격이 무던해."]]],
+    ["내게 무언가를 부탁하는 친구에게", [["You name it.","말만 해."],["You wish.","꿈 깨."]]],
+    ["내가 못하는 것에 대해", [["I'm tone-deaf.","나 음치야."],["I have no sense of rhythm.","나 박치야."]]],
+    ["실연당한 사람에게", [["You poor thing.","에구 불쌍해라."],["Stop whining.","그만 좀 징징대."]]],
+    ["안부를 묻는 친구에게", [["I'm really tied up these days.","나 요즘 너무 바빠."],["I can't complain.","난 그럭저럭 지내."]]],
+    ["음식을 권하는 사람에게", [["My mouth is watering.","입에 침이 고여."],["It looks gross.","완전 맛없어 보여."]]],
+    ["새로운 것을 해보려는 친구에게", [["Go for it.","도전해 봐."],["You'd better not.","하지 말지."]]],
+    ["허락을 구하는 사람에게", [["Be my guest.","얼마든지."],["Over my dead body.","죽어도 안 돼."]]],
+    ["날씨가 추울 때", [["Don't catch a cold.","감기 조심해."],["Bundle up.","옷 따뜻하게 껴입어."]]],
+    ["재촉하는 남편에게", [["I'm all set.","준비 다 됐어."],["Just hang on a minute.","조금만 기다려 줘."]]],
+    ["핸드폰에 문제가 생겼을 때", [["My phone died.","핸드폰 배터리가 없어."],["I cracked my phone screen.","핸드폰 액정 깨졌어."]]],
+    ["뭔가를 알려달라는 사람에게", [["You don't want to know.","모르는 게 나아."],["Keep it to yourself.","너만 알고 있어."]]],
+    ["친구의 의견에 대해 말할 때", [["Same here.","나도 같은 생각이야."],["I don't see it that way.","난 그렇게 생각 안 해."]]],
+    ["못 간 이유를 말할 때", [["I didn't feel very good.","몸이 안 좋았어."],["I overslept.","늦잠 잤어."]]],
+    ["썸남썸녀의 관계에 대해 말할 때", [["I turned him down.","내가 걔 찼어."],["There's something between us.","우리 잘 돼가고 있어."]]],
+    ["이 정도면 충분하냐고 묻는 사람에게", [["That works.","그 정도면 됐어."],["That's not enough.","그거론 부족해."]]],
+    ["초청을 받았을 때", [["Count me in.","나도 갈게."],["I think I'll pass.","난 됐어."]]],
+    ["돈에 대한 관점을 말할 때", [["Money talks.","돈이면 다 돼."],["Money can't buy happiness.","돈이 다가 아니지."]]],
+    ["저린 증상을 말할 때", [["My leg is asleep.","다리가 저려."],["My arm feels numb.","팔이 저려."]]],
+    ["친구가 어떤 아이디어를 제안했을 때", [["That sounds like a plan.","그거 좋은 생각이다."],["That won't work.","그거 안 될걸."]]],
+    ["부탁하는 사람에게", [["You can count on me.","나만 믿어."],["It's not my forte.","내 분야가 아니라서."]]],
+    ["결정됐냐는 질문을 받았을 때", [["Are you getting a raise?","너 연봉 인상돼?"],["It's up in the air.","아직 결정된 건 아냐."],["It's set in stone.","확실히 정해졌어."]]],
+    ["나를 나무라는 사람에게", [["It won't happen again.","다신 이런 일 없을 거야."],["Give me a break.","한 번만 봐줘."]]],
+    ["사고를 당한 친구에게", [["Lucky it wasn't worse.","그만하기 다행이네."],["That's rough.","완전 최악이네."]]],
+    ["왜 늦었는지 말할 때", [["I took the wrong bus.","버스를 잘못 탔어."],["I got stuck in traffic.","차가 막혔어."]]],
+    ["뭔가 지연되는 상황에서", [["Take your time.","천천히 해."],["What's taking so long?","왜 이렇게 오래 걸려?"]]],
+    ["조언하는 사람에게", [["I'm working on it.","나도 노력하고 있어."],["Mind your own business.","너나 잘하세요."]]],
+    ["즐겁거나 지루했던 나의 경험에 대해", [["I had a blast.","정말 즐거웠어."],["It was super boring.","완전 지루했어."]]],
+    ["피부 고민을 말할 때", [["I've got wrinkles.","나 주름살 생겼어."],["I'm breaking out.","나 얼굴에 뭐 났어."]]],
+    ["나를 치켜세우는 사람에게", [["It was just a fluke.","그냥 운이 좋았어."],["Don't butter me up.","아부 떨지 마."]]],
+    ["시간이 얼마나 걸렸는지 묻는 사람에게", [["It took ages.","한참 걸렸어."],["It only took like half a second.","엄청 금방이었어."]]],
+    ["술에 대해 말할 때", [["I'm dying for a drink.","술이 너무 땡겨."],["I'm not in the mood for a drink.","술 별로 안 땡겨."]]],
+    ["어려웠는지 묻는 사람에게", [["There was nothing to it.","식은 죽 먹기야."],["It was way over my head.","나한테 너무 어려웠어."]]],
+    ["화가 나서 폭발했다는 친구에게", [["You went too far.","너 너무 과했어."],["I don't blame you.","네가 그럴 만도 해."]]],
+    ["제3자와 관계가 어떤지 물어볼 때", [["Are you on her side?","너 걔 편드는 거야?"],["Are you still in touch with her?","너 아직도 걔랑 연락해?"]]],
+
+    ["내 컨디션에 대해 말할 때", [["I ache all over.","온몸이 쑤셔."],["I feel great.","컨디션 최고야."]]],
+    ["나의 퇴근 시간을 말할 때", [["Aren't you leaving?","퇴근 안 해?"],["I'm working overtime.","야근 중이야."],["I'm getting off on time.","칼퇴 예정이야."]]],
+    ["먹성이 좋은지 나쁜지 말할 때", [["He's a picky eater.","편식이 너무 심해."],["He always stuffs himself at every meal.","너무 많이 먹어."]]],
+    ["친구의 프사를 보고 쓰는 표현", [["The camera really loves you.","사진발 잘 받는다."],["You're terrible at taking selfies.","셀카 못 찍는다."],["You look better in person.","실물이 더 나아."]]],
+    ["취향에 대해 말할 때", [["It's not really my thing.","내 취향은 아니야."],["I'm really into it.","나 완전 빠졌어."]]],
+    ["술자리에서 쓰는 표현", [["I'm so wasted.","나 너무 취했어."],["I'm sober.","나 취하지 않았어."],["I'm tipsy.","술 올랐다."]]],
+    ["함께 뭔가 하자는 사람에게", [["Sure, why not?","좋아, 안 될 것 없지."],["I don't like this.","이건 별로야."]]],
+    ["넷플릭스/유튜브/TV 관련", [["I'm binge-watching it.","나 그거 정주행 중이야."],["There's nothing good on TV.","볼 게 없다."]]],
+    ["할 일이 많은지 묻는 사람에게", [["I'm all done.","다 끝냈어."],["I've still got a ton of stuff to do.","할 일이 산더미야."]]],
+    ["일이 잘 되고 있는지 말할 때", [["I'm on a roll.","다 잘 풀리고 있어."],["Nothing's going right.","되는 게 하나도 없어."]]],
+    ["누군가 눈치가 있는지 없는지 말할 때", [["He catches on quick.","걔 눈치가 빨라."],["He can't take a hint.","걔 눈치가 없어."]]],
+    ["문제가 발생했을 때", [["It'll all work out.","다 잘 될 거야."],["We're screwed.","우린 망했어."]]],
+    ["맛이 어떤지 묻는 사람에게", [["It's so good.","정말 맛있어."],["It's awful.","끔찍해."]]],
+    ["내가 원하는 정보를 요청할 때", [["Just get to the point.","요점만 말해."],["Be more specific.","좀 더 자세히 말해봐."]]],
+    ["내가 좋아하는 휴가 스타일", [["I've got the travel bug.","여행병 걸렸어."],["I like to stay at home.","난 집에 있는 게 좋아."]]],
+    ["약속에 늦어 사과하는 친구에게", [["Don't give me excuses.","변명은 필요 없어."],["It happens.","그럴 수도 있지 뭐."]]],
+    ["칭찬을 들었을 때", [["I'm flattered.","과찬이세요."],["I get that a lot.","그런 소리 자주 들어요."]]],
+    ["잘잘못을 가릴 때", [["Sorry, my bad.","미안, 내 잘못이야."],["It's all your fault.","전부 네 잘못이야."]]],
+    ["상대방의 의견에 동의하거나 반대할 때", [["Tell me about it.","내 말이 그 말이야."],["I doubt that.","에이, 그건 아니지."]]],
+    ["체감 시간에 대해 말할 때", [["Time is moving slowly.","시간이 너무 안 가."],["The time flew by.","시간이 엄청 빨리 갔네."]]],
+    ["잘 잤는지 말할 때", [["I was out cold.","나 기절한 듯 잤어."],["I didn't sleep a wink last night.","어젯밤 한숨도 못 잤어."]]],
+    ["늦게까지 이어지는 모임에서", [["I should get going.","나 슬슬 일어나야겠다."],["We're just getting started.","이제 막 시작했잖아."]]],
+    ["스타일이 어울리는지 아닌지 말할 때", [["It's so you.","너한테 딱이다."],["It doesn't suit you.","너랑 안 어울려."]]],
+    ["많이 긴장하고 있는 친구에게", [["Take it easy.","긴장 풀어."],["Don't be such a chicken!","쫄지 마!"]]],
+    ["나의 활동 성향에 대해 말할 때", [["I'm a morning person.","난 아침형 인간이야."],["I'm a night owl.","난 올빼미형이야."]]],
+    ["지연되는 일정에 대해 논의할 때", [["Can I take a rain check?","다음으로 미뤄도 될까?"],["Don't put it off because of me.","나 때문에 미루지는 마."]]],
+    ["다른 사람에 대한 평가", [["Is he doing a good job?","그 친구 일 잘하고 있어?"],["He's totally on the ball.","걔는 완전 똑 부러져."],["He's too absentminded.","걔는 완전 맹해."]]],
+    ["어떤 소식을 들었을 때", [["No way!","말도 안 돼!"],["I knew it.","그럴 줄 알았어."]]],
+    ["내 일정이 가능한지 묻는 친구에게", [["I already have plans.","선약이 있어."],["I'm free on Sunday.","일요일엔 시간 돼."]]],
+    ["날씨에 대해 말할 때", [["It's really humid.","날이 엄청 후덥지근해."],["It's chilly.","날이 쌀쌀해."]]],
+    ["같이 뭘 하자고 제안하는 친구에게", [["I'm down.","콜."],["Leave me alone.","날 좀 내버려 둬."]]],
+    ["예정된 일정이 언제인지 묻는 친구에게", [["It's right around the corner.","코앞으로 다가왔어."],["It's still a long way off.","아직 한참 남았어."]]],
+    ["친구의 유머에 대해", [["You crack me up.","너 완전 웃겨."],["That's such a dad joke.","그거 완전 아재 개그야."]]],
+    ["나의 재능과 적성에 대해 말할 때", [["I was made for this.","나 완전 타고났어."],["I'm not cut out for it.","이건 내 적성에 맞지 않아."]]],
+    ["어떤 곳의 분위기나 느낌을 말할 때", [["It's very cozy in here.","여기 엄청 아늑하다."],["It's kind of creepy here.","여기 좀 으스스해."]]],
+    ["내가 아는 사람에 대해 말할 때", [["He's just an average guy.","걔는 그냥 평범한 사람이야."],["He's very strange.","걔는 사차원이야."]]],
+    ["상대방의 기분을 물을 때", [["Why the long face?","왜 그렇게 울상이야?"],["Why are you so hyper today?","오늘 왜 그렇게 업 됐어?"],["My stocks have gone up!","내 주식이 올랐어!"]]],
+    ["이유를 묻는 상대에게", [["I have no idea.","전혀 모르겠는데."],["Isn't it obvious?","너무 뻔하지 않아?"]]],
+    ["스테이크 요리 상태", [["Is the steak good?","스테이크는 괜찮아?"],["It's so tender.","완전 살살 녹아."],["Can I have a bite?","나 한입만 먹어봐도 돼?"],["It's too tough.","고무같이 질겨."]]],
+    ["내게 부탁이나 요청하는 사람에게", [["You got it.","알았어, 접수."],["Do I have to?","굳이 내가 해야 해?"]]],
+    ["나의 재정 상황에 대해 말할 때", [["I'm loaded.","나 오늘 부자야."],["I'm completely broke.","나 완전 거지야."]]],
+    ["배고프거나 배부른 상태 말하기", [["I'm hangry.","나 배고파서 화나."],["I'm going to burst.","나 배 터질 것 같아."]]],
+    ["나의 하루에 대해 말할 때", [["I had a hectic day today.","오늘 정신없이 바빴어."],["I think I'll go to bed early.","일찍 자려고."],["It was slow today.","오늘 좀 한가했어."],["That could be why.","그럴 수도 있겠다."]]],
+    ["자랑하는 친구에게", [["Lucky you.","좋겠다."],["So what?","그래서 뭐?"]]],
+    ["유행이나 트렌드에 대해 말할 때", [["It's all the rage now.","이거 지금 완전 유행이야."],["It's out of style.","이거 유행 다 지났어."]]],
+    ["나에게 잘못한 사람에게", [["I'll let it slide this time.","이번엔 내가 봐준다."],["I've had it.","참을 만큼 참았어."]]],
+    ["감기 관련 증상을 말할 때", [["I've got a sore throat.","목이 따끔따끔해요."],["I have a runny nose.","콧물이 나요."]]],
+    ["구입가에 대한 내 생각을 말할 때", [["It was a good deal.","아니, 싸게 잘 샀어."],["I got ripped off.","나 바가지 썼네."]]]
+  ];
 
   const $ = id => document.getElementById(id);
-  const pad = n => String(n).padStart(2, '0');
-  const days = ['일', '월', '화', '수', '목', '금', '토'];
-  $('tz').textContent = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const days = ['일','월','화','수','목','금','토'];
+  const now = new Date();
+  const base = Math.floor(new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 86400000) % DATA.length;
+  let offset = 0;
 
-  function tick() {
-    const d = new Date();
-    const ms = d.getMilliseconds();
-    const s = d.getSeconds() + ms / 1000;
-    const m = d.getMinutes() + s / 60;
-    const h = (d.getHours() % 12) + m / 60;
+  function idx() { return ((base + offset) % DATA.length + DATA.length) % DATA.length; }
 
-    $('sec').setAttribute('transform', `rotate(${s * 6} 100 100)`);
-    $('min').setAttribute('transform', `rotate(${m * 6} 100 100)`);
-    $('hour').setAttribute('transform', `rotate(${h * 30} 100 100)`);
-
-    const H = d.getHours();
-    $('ampm').textContent = H < 12 ? '오전' : '오후';
-    $('hm').textContent = `${pad(H % 12 === 0 ? 12 : H % 12)}:${pad(d.getMinutes())}`;
-    $('s').textContent = pad(d.getSeconds());
-    $('date').textContent = `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${days[d.getDay()]}요일`;
-    requestAnimationFrame(tick);
+  function speak(text) {
+    if (!('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-US'; u.rate = 0.9;
+    speechSynthesis.speak(u);
   }
-  tick();
+
+  function render() {
+    const [situation, pairs] = DATA[idx()];
+    $('label').textContent = offset === 0 ? '오늘의 문장' : `${idx() + 1} / ${DATA.length}`;
+    $('date').textContent = `${now.getMonth() + 1}월 ${now.getDate()}일 (${days[now.getDay()]})`;
+    $('situation').textContent = situation;
+    const list = $('list');
+    list.innerHTML = '';
+    pairs.forEach(([en, ko]) => {
+      const el = document.createElement('div');
+      el.className = 'item';
+      const e = document.createElement('div'); e.className = 'en'; e.textContent = en;
+      const k = document.createElement('div'); k.className = 'ko'; k.textContent = ko;
+      el.append(e, k);
+      el.onclick = () => speak(en);
+      list.appendChild(el);
+    });
+  }
+
+  $('prev').onclick = () => { offset--; render(); };
+  $('next').onclick = () => { offset++; render(); };
+  render();
 </script>
 </body>
 </html>
